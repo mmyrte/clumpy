@@ -35,9 +35,14 @@ def generalized_allocation_rejection_test(P, list_v, seed=None):
     cs = np.cumsum(P, axis=1)
     
     # random value
-    np.random.seed(seed)
+    # REPAIR 6 (reproducibility only): with seed=None clumpy re-seeded the global generator from
+    # OS entropy before and after the draw, so no numpy seed could replay a run; the uniforms
+    # are now drawn from the global generator as it stands (same distribution).
+    if seed is not None:
+        np.random.seed(seed)
     x = np.random.random(P.shape[0])
-    np.random.seed(None)
+    if seed is not None:
+        np.random.seed(None)
                             
     for id_vf in range(P.shape[1]):
         inv_id_vf = P.shape[1] - 1 - id_vf

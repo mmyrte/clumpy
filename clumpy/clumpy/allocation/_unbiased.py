@@ -46,10 +46,10 @@ class Unbiased(Allocator):
     def allocate(
         self,
         luc_layer: LandUseLayer,
-        Z,
-        tpe_func,
-        regions_layer: RegionsLayer = None,
+        tm,  # REPAIR 1: signature of the working version (tm, features, mask), as UnbiasedMonoPixel
+        features=None,
         luc_layer_origin: LandUseLayer = None,
+        mask: RegionsLayer = None,
     ):
         """
         allocation. luc_layer_data and luc_layer_origin_data are ndarrays only.
@@ -64,7 +64,7 @@ class Unbiased(Allocator):
             features = self.calibrator.features
 
         initial_state = self.calibrator.initial_state
-        final_states = self.calibrator.tpe.get_final_states()
+        final_states = list(self.calibrator.final_states)  # REPAIR 2: tpe.get_final_states() is commented out in Bayes
 
         final_states_id = {
             final_state: final_states.index(final_state) for final_state in final_states
@@ -78,8 +78,8 @@ class Unbiased(Allocator):
 
         n_try = 0
 
-        J = luc_layer_origin.get_J(state=initial_state, mask=mask)
-        X = luc_layer_origin.get_X(J=J, features=features)
+        J = luc_layer_origin.get_J(state=initial_state, regions_layer=mask)  # REPAIR 3: LandUseLayer API renamed mask -> regions_layer
+        X = luc_layer_origin.get_Z(J=J, evs=features)  # REPAIR 3: LandUseLayer API renamed get_X(features) -> get_Z(evs)
 
         X = self.calibrator.feature_selector.transform(X)
 
@@ -102,8 +102,9 @@ class Unbiased(Allocator):
 
             # compute transition probabilities
             # if P_Y and P_Y__v are None, they are estimated
-            P, final_states, P_Y, P_Y__v = self.calibrator.tpe.transition_probabilities(
-                J=J,
+            # REPAIR 4: Bayes.transition_probabilities() is now Bayes.compute(), which no longer
+            # takes J nor returns final_states (columns stay in calibrator.final_states order)
+            P, P_Y, P_Y__v = self.calibrator.tpe.compute(
                 Y=X,
                 P_v=P_v_patches,
                 P_Y=P_Y,
@@ -132,8 +133,8 @@ class Unbiased(Allocator):
             for i in range(J_pivot.size):
                 final_state = V_pivot[i]
                 s, J_used_i = self.calibrator.patchers[final_state].allocate(
-                    luc_layer=luc_layer,
-                    luc_layer_origin=luc_layer_origin,
+                    lul=luc_layer,  # REPAIR 5: Patcher.allocate(lul, lul_origin, j, proba_layer)
+                    lul_origin=luc_layer_origin,
                     j=J_pivot[i],
                     proba_layer=proba_layer.get_proba(final_state),
                 )

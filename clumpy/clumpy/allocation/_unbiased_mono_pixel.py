@@ -37,7 +37,7 @@ class UnbiasedMonoPixel(Allocator):
             features = self.calibrator.features
                 
         initial_state = self.calibrator.initial_state
-        final_states = self.calibrator.tpe.get_final_states()
+        final_states = list(self.calibrator.final_states)  # REPAIR M1 (as REPAIR 2)
         
         final_states_id = {final_state:final_states.index(final_state) for final_state in final_states}
         P_v = np.array([tm.get(int(initial_state),
@@ -46,14 +46,13 @@ class UnbiasedMonoPixel(Allocator):
         n_try = 0
         
         J = lul_origin.get_J(state=initial_state,
-                      mask=mask)
-        X = lul_origin.get_X(J=J, 
-                             features=features)
+                      regions_layer=mask)  # REPAIR M2 (as REPAIR 3)
+        X = lul_origin.get_Z(J=J, 
+                             evs=features)  # REPAIR M2 (as REPAIR 3)
         
         X = self.calibrator.feature_selector.transform(X)
         
-        P, final_states = self.calibrator.tpe.transition_probabilities(
-            J=J,
+        P = self.calibrator.tpe.compute(  # REPAIR M3 (as REPAIR 4)
             Y=X,
             P_v=P_v,
             P_Y=None,
@@ -72,6 +71,7 @@ class UnbiasedMonoPixel(Allocator):
                                                   list_v=final_states)
         
         # # allocation !
+        V[V == 0] = int(initial_state)  # REPAIR M4: GART returns 0 where no transition is drawn (no stay column here); those cells stay
         lul.flat[J] = V
         
         return(lul, proba_layer)
